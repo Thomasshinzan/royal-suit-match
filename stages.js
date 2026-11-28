@@ -3189,7 +3189,7 @@ const STAGES = [
       ]
     ],
     "description": "中央に固まった木箱9個を全部壊し、スペシャルタイルを9個発生させよう！",
-    "moves": 40,
+    "moves": 30,
     "objectives": [
       {
         "type": "destroy_crates",
