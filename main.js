@@ -6,7 +6,7 @@ class RoyalMatchGame extends RoyalMatchBoard {
     super(configData);
 
     this.currentStageIndex = 0;
-    this.stageProgress = { collectedSuits: {}, specialUsedCount: 0, cratesDestroyed: 0, tokensDropped: 0, thawedCount: 0, comboCount: 0, starErasedCount: 0 };
+    this.stageProgress = { collectedSuits: {}, specialUsedCount: 0, cratesDestroyed: 0, tokensDropped: 0, thawedCount: 0, comboCount: 0, starErasedCount: 0, specialSpawnedCount: 0 };
     this.stageActionType = 'restart';
 
     this.stageTitleEl = document.getElementById('stage-title');
@@ -162,6 +162,7 @@ class RoyalMatchGame extends RoyalMatchBoard {
     if (typeof this.stageProgress.thawedCount !== 'number') this.stageProgress.thawedCount = 0;
     if (typeof this.stageProgress.comboCount !== 'number') this.stageProgress.comboCount = 0;
     if (typeof this.stageProgress.starErasedCount !== 'number') this.stageProgress.starErasedCount = 0;
+    if (typeof this.stageProgress.specialSpawnedCount !== 'number') this.stageProgress.specialSpawnedCount = 0;
     this.grid = Array.from({ length: this.rows }, () => Array(this.cols).fill(null));
     this.flipSuitId = stage.flipSuitId || null;
     // フェイズはセーブから復元する（旧セーブでは変転タイルの形態から推定）
@@ -267,6 +268,9 @@ class RoyalMatchGame extends RoyalMatchBoard {
       } else if (obj.type === 'erase_star') {
         currentVal = this.stageProgress.starErasedCount || 0;
         iconHtml = '&#x2606;&#xFE0F;';
+      } else if (obj.type === 'spawn_special') {
+        currentVal = this.stageProgress.specialSpawnedCount || 0;
+        iconHtml = '✨';
       }
 
       const isDone = currentVal >= obj.target;
@@ -294,6 +298,7 @@ class RoyalMatchGame extends RoyalMatchBoard {
       if (obj.type === 'thaw_frozen') return (this.stageProgress.thawedCount || 0) >= obj.target;
       if (obj.type === 'special_combo') return (this.stageProgress.comboCount || 0) >= obj.target;
       if (obj.type === 'erase_star') return (this.stageProgress.starErasedCount || 0) >= obj.target;
+      if (obj.type === 'spawn_special') return (this.stageProgress.specialSpawnedCount || 0) >= obj.target;
       return false;
     });
   }
@@ -312,6 +317,10 @@ class RoyalMatchGame extends RoyalMatchBoard {
 
   recordSpecialUsedProgress(count = 1) {
     this.stageProgress.specialUsedCount += count;
+  }
+
+  recordSpecialSpawnedProgress(count = 1) {
+    this.stageProgress.specialSpawnedCount = (this.stageProgress.specialSpawnedCount || 0) + count;
   }
 
   recordComboProgress(count = 1) {
@@ -536,7 +545,7 @@ class RoyalMatchGame extends RoyalMatchBoard {
     this.combo = 0;
     this.isBusy = false;
     this.lastSwappedCells = [];
-    this.stageProgress = { collectedSuits: {}, specialUsedCount: 0, cratesDestroyed: 0, tokensDropped: 0, thawedCount: 0, comboCount: 0, starErasedCount: 0 };
+    this.stageProgress = { collectedSuits: {}, specialUsedCount: 0, cratesDestroyed: 0, tokensDropped: 0, thawedCount: 0, comboCount: 0, starErasedCount: 0, specialSpawnedCount: 0 };
     this.flipSuitId = stage.flipSuitId || null;
     this.flipPhase = 'star';
     this.grid = Array.from({ length: this.rows }, () => Array(this.cols).fill(null));
