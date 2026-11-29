@@ -2920,7 +2920,7 @@ const STAGES = [
     "moves": 30,
     "objectives": [
       {
-        "label": "☆ を消す",
+        "label": "を消す",
         "target": 30,
         "type": "erase_star"
       }
@@ -3419,7 +3419,7 @@ const STAGES = [
       {
         "type": "erase_star",
         "target": 25,
-        "label": "☆ を消す"
+        "label": "を消す"
       },
       {
         "type": "thaw_frozen",
@@ -3482,7 +3482,7 @@ const STAGES = [
       {
         "type": "erase_star",
         "target": 25,
-        "label": "☆ を消す"
+        "label": "を消す"
       },
       {
         "type": "destroy_crates",
