@@ -38,6 +38,8 @@ class RoyalMatchBoard {
     this.nextTileUid = 1;
     this.dragStart = null;
     this.flipSuitId = null;
+    this.columnLinks = new Map();
+    this.wrapTargetCols = new Set();
     this.flipPhase = 'star';
 
     this.boardContainer = document.getElementById('board-container');
@@ -128,6 +130,20 @@ class RoyalMatchBoard {
 
   hasFloorBelow(r, c) {
     return this.partitionHSet.has(`${r},${c}`);
+  }
+
+  // 列リンク（折り返し）。wrapColumns は { 送り元列: 送り先列 } の対応表で、
+  // 送り元列の最下段が送り先列の最上段につながっているものとして落下する
+  // （送り先列の底で初めてトークンが回収される）。ステージ25で使用。
+  setColumnLinks(wrapColumns) {
+    this.columnLinks = new Map();
+    this.wrapTargetCols = new Set();
+    if (wrapColumns) {
+      for (const [src, dst] of Object.entries(wrapColumns)) {
+        this.columnLinks.set(Number(src), Number(dst));
+        this.wrapTargetCols.add(Number(dst));
+      }
+    }
   }
 
   hasPartitionBetween(posA, posB) {
@@ -392,6 +408,8 @@ class RoyalMatchBoard {
     let dropped = 0;
     const bottom = this.rows - 1;
     for (let c = 0; c < this.cols; c++) {
+      // 列リンクの送り元列の底は落下口ではなく、送り先列への折り返し口
+      if (this.columnLinks.has(c)) continue;
       const tile = this.grid[bottom][c];
       if (tile?.isToken) {
         dropped++;
@@ -709,10 +727,70 @@ class RoyalMatchBoard {
     this.updateTilePosition(tileA, posB.r, posB.c, false);
   }
 
+  // 列リンク用：送り元列（上から下）→送り先列（上から下）を1本の長い列として
+  // 落下・補充する。補充タイルは原則として送り元列の上から入る。
+  applyChainGravity(sourceCol, targetCol, newTilesToDrop) {
+    const seq = [];
+    for (let r = 0; r < this.rows; r++) seq.push({ r, c: sourceCol });
+    for (let r = 0; r < this.rows; r++) seq.push({ r, c: targetCol });
+
+    let segmentEnd = seq.length - 1;
+    while (segmentEnd >= 0) {
+      const endCell = seq[segmentEnd];
+      if (this.isBlockerCell(endCell.r, endCell.c)) {
+        segmentEnd--;
+        continue;
+      }
+
+      let segmentStart = segmentEnd;
+      while (segmentStart - 1 >= 0) {
+        const above = seq[segmentStart - 1];
+        if (this.isBlockerCell(above.r, above.c) || this.hasFloorBelow(above.r, above.c)) break;
+        segmentStart--;
+      }
+
+      let write = segmentEnd;
+      for (let i = segmentEnd; i >= segmentStart; i--) {
+        const cell = seq[i];
+        if (this.grid[cell.r][cell.c] !== null) {
+          if (write !== i) {
+            const tile = this.grid[cell.r][cell.c];
+            const dest = seq[write];
+            this.grid[dest.r][dest.c] = tile;
+            this.grid[cell.r][cell.c] = null;
+            // 列をまたぐ移動はアニメーションせず、その場に現れる形にする
+            this.updateTilePosition(tile, dest.r, dest.c, cell.c === dest.c);
+          }
+          write--;
+        }
+      }
+
+      const first = seq[segmentStart];
+      for (let i = write; i >= segmentStart; i--) {
+        const cell = seq[i];
+        const def = this.getRandomTileDef();
+        // 送り先列側の補充マスはその場で出現させる（送り元列側は上から落とす）
+        const spawnRow = cell.c === sourceCol ? first.r - (write - i + 1) - 0.3 : cell.r;
+        const newTile = this.createTileObject(def, cell.r, cell.c, spawnRow);
+        if (this.flipSuitId && def.id === this.flipSuitId) this.setTileFlip(newTile);
+        this.grid[cell.r][cell.c] = newTile;
+        newTilesToDrop.push({ tile: newTile, r: cell.r, c: cell.c });
+      }
+
+      segmentEnd = segmentStart - 1;
+    }
+  }
+
   async applyGravityAndRefill() {
     const newTilesToDrop = [];
 
     for (let c = 0; c < this.cols; c++) {
+      // 列リンクの送り先列は送り元列のチェーン処理に任せる
+      if (this.wrapTargetCols.has(c)) continue;
+      if (this.columnLinks.has(c)) {
+        this.applyChainGravity(c, this.columnLinks.get(c), newTilesToDrop);
+        continue;
+      }
       let segmentBottom = this.rows - 1;
 
       while (segmentBottom >= 0) {

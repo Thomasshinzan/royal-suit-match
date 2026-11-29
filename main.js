@@ -170,6 +170,7 @@ class RoyalMatchGame extends RoyalMatchBoard {
     this.setHoleMap(stage.holeMap || null);
     this.setPartitionMap(stage.partitionMap || null);
     this.setPartitionHMap(stage.partitionHMap || null);
+    this.setColumnLinks(stage.wrapColumns || null);
 
     for (let r = 0; r < this.rows; r++) {
       if (!Array.isArray(save.grid[r]) || save.grid[r].length !== this.cols) return false;
@@ -554,6 +555,7 @@ class RoyalMatchGame extends RoyalMatchBoard {
     this.setHoleMap(stage.holeMap || null);
     this.setPartitionMap(stage.partitionMap || null);
     this.setPartitionHMap(stage.partitionHMap || null);
+    this.setColumnLinks(stage.wrapColumns || null);
 
     for (let r = 0; r < this.rows; r++) {
       for (let c = 0; c < this.cols; c++) {
