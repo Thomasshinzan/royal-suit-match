@@ -914,9 +914,11 @@ class RoyalMatchGame extends RoyalMatchBoard {
       for (const target of effect.targets) {
         const k = `${target.r},${target.c}`;
         if (preservedKeys.has(k)) continue;
+        const tTile = this.grid[target.r]?.[target.c];
+        // サンダー（⚡）はコンボの連鎖効果でも消えない・連鎖発動しない
+        if (tTile?.specialId === 'mega_6' && !activatedKeys.has(k)) continue;
         destroySet.add(k);
         this.noteDestroySource(destroySources, k, trig.specialId);
-        const tTile = this.grid[target.r]?.[target.c];
         if (tTile?.specialId && !activatedKeys.has(k)) {
           chainQueue.push({ r: target.r, c: target.c, specialId: tTile.specialId, swappedWithSuitId: null });
         }
