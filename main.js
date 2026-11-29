@@ -166,6 +166,7 @@ class RoyalMatchGame extends RoyalMatchBoard {
     if (typeof this.stageProgress.thunderSpawnedCount !== 'number') this.stageProgress.thunderSpawnedCount = 0;
     this.grid = Array.from({ length: this.rows }, () => Array(this.cols).fill(null));
     this.flipSuitId = stage.flipSuitId || null;
+    this.thawOnlyByThunder = !!stage.thawOnlyByThunder;
     // フェイズはセーブから復元する（旧セーブでは変転タイルの形態から推定）
     this.flipPhase = save.flipPhase || save.grid.flat().find(cell => cell?.flip)?.flip || 'star';
     this.setHoleMap(stage.holeMap || null);
@@ -349,10 +350,18 @@ class RoyalMatchGame extends RoyalMatchBoard {
   }
 
   // タイルを消す処理：凍結タイルは消えずに凍結解除だけされる
+  // 消去の発生源を記録する（サンダーの主張は他のスペシャルより優先）
+  noteDestroySource(map, key, specialId) {
+    if (specialId === 'mega_6' || !map.has(key)) map.set(key, specialId);
+  }
+
   removeOrThawTile(tile, r, c) {
     if (!tile) return;
     if (tile.isFlip && tile.flipForm === 'block') return; // お邪魔は消去できない
     if (tile.isFrozen) {
+      // 稲妻でしか溶けない凍結（ステージ設定 thawOnlyByThunder）：
+      // 発生源がサンダー（mega_6）のセルだけが溶ける。それ以外では消えも溶けもしない
+      if (this.thawOnlyByThunder && this.destroySources?.get(`${r},${c}`) !== 'mega_6') return;
       this.thawTile(tile);
       this.recordThawProgress();
       this.updateStageObjectivesUI();
@@ -556,6 +565,7 @@ class RoyalMatchGame extends RoyalMatchBoard {
     this.lastSwappedCells = [];
     this.stageProgress = { collectedSuits: {}, specialUsedCount: 0, cratesDestroyed: 0, tokensDropped: 0, thawedCount: 0, comboCount: 0, starErasedCount: 0, specialSpawnedCount: 0, thunderSpawnedCount: 0 };
     this.flipSuitId = stage.flipSuitId || null;
+    this.thawOnlyByThunder = !!stage.thawOnlyByThunder;
     this.flipPhase = 'star';
     this.grid = Array.from({ length: this.rows }, () => Array(this.cols).fill(null));
     const crateMap = stage.crateMap || null;
@@ -597,7 +607,20 @@ class RoyalMatchGame extends RoyalMatchBoard {
       for (let r = 0; r < this.rows; r++) {
         for (let c = 0; c < this.cols; c++) {
           const tile = this.grid[r][c];
-          if (frozenMap[r]?.[c] && tile && !tile.isCrate && !tile.isToken) this.setTileFrozen(tile);
+          if (frozenMap[r]?.[c] && tile && !tile.isCrate && !tile.isToken) {
+            // 凍結タイルのスート固定（ステージ設定 frozenSuitId）
+            if (stage.frozenSuitId) {
+              const suitDef = this.tileMap.get(stage.frozenSuitId);
+              if (suitDef && tile.def.id !== suitDef.id) {
+                tile.el.classList.remove(tile.def.cssClass);
+                tile.def = suitDef;
+                tile.el.classList.add(suitDef.cssClass);
+                const suitEl = tile.el.querySelector('.card-suit');
+                if (suitEl) suitEl.textContent = suitDef.symbol;
+              }
+            }
+            this.setTileFrozen(tile);
+          }
         }
       }
     }
@@ -727,6 +750,8 @@ class RoyalMatchGame extends RoyalMatchBoard {
     const ranks = [rank1, rank2];
 
     const destroySet = new Set();
+    const destroySources = new Map();
+    const comboSource = (primary.tile.specialId === 'mega_6' || secondary.tile.specialId === 'mega_6') ? 'mega_6' : 'combo';
     const preservedKeys = new Set();
     const chainQueue = [];
     const activatedKeys = new Set([`${primary.r},${primary.c}`, `${secondary.r},${secondary.c}`]);
@@ -745,6 +770,7 @@ class RoyalMatchGame extends RoyalMatchBoard {
       const t0 = this.grid[r][c];
       if (t0?.specialId === 'mega_6' && !activatedKeys.has(key)) return;
       destroySet.add(key);
+      this.noteDestroySource(destroySources, key, comboSource);
 
       const t = this.grid[r][c];
       if (!t.isCrate && t?.specialId && !activatedKeys.has(key)) {
@@ -876,6 +902,7 @@ class RoyalMatchGame extends RoyalMatchBoard {
       if (activatedKeys.has(tKey) || preservedKeys.has(tKey)) continue;
       activatedKeys.add(tKey);
       destroySet.add(tKey);
+      this.noteDestroySource(destroySources, tKey, trig.specialId);
 
       const effect = this.computeSingleSkillEffect(trig, destroySet);
       chainedVisuals.push(effect);
@@ -883,6 +910,7 @@ class RoyalMatchGame extends RoyalMatchBoard {
         const k = `${target.r},${target.c}`;
         if (preservedKeys.has(k)) continue;
         destroySet.add(k);
+        this.noteDestroySource(destroySources, k, trig.specialId);
         const tTile = this.grid[target.r]?.[target.c];
         if (tTile?.specialId && !activatedKeys.has(k)) {
           chainQueue.push({ r: target.r, c: target.c, specialId: tTile.specialId, swappedWithSuitId: null });
@@ -925,9 +953,11 @@ class RoyalMatchGame extends RoyalMatchBoard {
 
     await this.sleep(this.config.timingsMs.matchPop);
 
+    this.destroySources = destroySources;
     for (const { r, c } of cardTargets) {
       this.removeOrThawTile(this.grid[r][c], r, c);
     }
+    this.destroySources = null;
     this.updateStageObjectivesUI();
 
     for (const key of preservedKeys) {
@@ -1098,6 +1128,7 @@ class RoyalMatchGame extends RoyalMatchBoard {
 
   async triggerSpecialActivationsAndCascade(initialTriggers, simultaneousMatchData = { cells: [], groups: [] }) {
     const destroySet = new Set();
+    const destroySources = new Map();
     const triggeredVisuals = [];
     const queue = [...initialTriggers];
     const activatedKeys = new Set();
@@ -1117,6 +1148,7 @@ class RoyalMatchGame extends RoyalMatchBoard {
       if (activatedKeys.has(key)) continue;
       activatedKeys.add(key);
       destroySet.add(key);
+      this.noteDestroySource(destroySources, key, current.specialId);
 
       const originTile = this.grid[current.r]?.[current.c];
       if (originTile) originTile.el.classList.add('skill-activating');
@@ -1130,6 +1162,7 @@ class RoyalMatchGame extends RoyalMatchBoard {
         // サンダー（⚡）は他のスペシャルの効果では消えず、連鎖発動もしない
         if (targetTile?.specialId === 'mega_6' && !activatedKeys.has(tKey)) continue;
         destroySet.add(tKey);
+        this.noteDestroySource(destroySources, tKey, current.specialId);
         if (targetTile?.specialId && !activatedKeys.has(tKey)) {
           queue.push({ r: target.r, c: target.c, specialId: targetTile.specialId, swappedWithSuitId: null });
         }
@@ -1183,9 +1216,11 @@ class RoyalMatchGame extends RoyalMatchBoard {
 
     await this.sleep(this.config.timingsMs.matchPop);
 
+    this.destroySources = destroySources;
     for (const { r, c } of cardTargets) {
       this.removeOrThawTile(this.grid[r][c], r, c);
     }
+    this.destroySources = null;
     this.updateStageObjectivesUI();
 
     await this.applyGravityAndRefill();
@@ -1262,6 +1297,7 @@ class RoyalMatchGame extends RoyalMatchBoard {
       const { spawnPlans, protectedKeys } = this.planSpecialCardSpawns(currentMatchData.groups);
       const chainTriggers = [];
       const destroySet = new Set();
+      const destroySources = new Map();
       const adjacentCrateKeys = new Set();
 
       for (const { r, c } of currentMatchData.cells) {
@@ -1291,6 +1327,7 @@ class RoyalMatchGame extends RoyalMatchBoard {
         if (activatedKeys.has(tKey)) continue;
         activatedKeys.add(tKey);
         destroySet.add(tKey);
+        this.noteDestroySource(destroySources, tKey, trig.specialId);
 
         const effect = this.computeSingleSkillEffect(trig, destroySet);
         triggeredVisuals.push(effect);
@@ -1301,6 +1338,7 @@ class RoyalMatchGame extends RoyalMatchBoard {
           // サンダー（⚡）は他のスペシャルの効果では消えず、連鎖発動もしない
           if (targetTile?.specialId === 'mega_6' && !activatedKeys.has(k)) continue;
           destroySet.add(k);
+          this.noteDestroySource(destroySources, k, trig.specialId);
           if (targetTile?.specialId && !activatedKeys.has(k)) {
             chainTriggers.push({ r: target.r, c: target.c, specialId: targetTile.specialId, swappedWithSuitId: null });
           }
@@ -1380,9 +1418,11 @@ class RoyalMatchGame extends RoyalMatchBoard {
 
       await this.sleep(this.config.timingsMs.matchPop);
 
+      this.destroySources = destroySources;
       for (const { r, c } of cardTargets) {
         this.removeOrThawTile(this.grid[r][c], r, c);
       }
+      this.destroySources = null;
       this.updateStageObjectivesUI();
 
       for (const plan of spawnPlans) {
