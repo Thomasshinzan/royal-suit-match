@@ -3414,7 +3414,7 @@ const STAGES = [
       [0,1,0,0,0,0,1,0],
       [0,0,0,0,0,0,0,0]
     ],
-    "moves": 40,
+    "moves": 35,
     "objectives": [
       {
         "type": "erase_star",
