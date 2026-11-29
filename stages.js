@@ -3387,5 +3387,18 @@ const STAGES = [
       "6": 2,
       "7": 3
     }
+  },
+  {
+    "description": "6個以上のマッチで生まれる⚡稲妻（サンダー）を3つ作ろう！",
+    "moves": 40,
+    "objectives": [
+      {
+        "type": "spawn_thunder",
+        "target": 3,
+        "label": "稲妻を作る"
+      }
+    ],
+    "stageNumber": 26,
+    "title": "STAGE 26 : 稲妻職人"
   }
 ];

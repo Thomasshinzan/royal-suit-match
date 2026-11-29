@@ -555,7 +555,7 @@ class RoyalMatchBoard {
     tile.el.classList.remove('matched', 'selected', 'hint', 'rank-J', 'rank-Q', 'rank-K', 'rank-A');
     tile.el.classList.add('special-card', `rank-${specialDef.rank}`);
     tile.el.innerHTML = `<span class="special-icon-main">${specialDef.icon}</span>`;
-    if (typeof this.recordSpecialSpawnedProgress === 'function') this.recordSpecialSpawnedProgress(1);
+    if (typeof this.recordSpecialSpawnedProgress === 'function') this.recordSpecialSpawnedProgress(1, specialId);
   }
 
   findAllMatches() {
