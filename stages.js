@@ -3207,7 +3207,7 @@ const STAGES = [
   },
   {
     "description": "右半分を落ちたタイルは、左半分の上段に流れ込む。王冠を左半分の最下段から4つすべて落とそう！",
-    "moves": 60,
+    "moves": 30,
     "objectives": [
       {
         "type": "drop_token",
