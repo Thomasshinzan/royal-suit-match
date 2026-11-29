@@ -361,7 +361,12 @@ class RoyalMatchGame extends RoyalMatchBoard {
     if (tile.isFrozen) {
       // 稲妻でしか溶けない凍結（ステージ設定 thawOnlyByThunder）：
       // 発生源がサンダー（mega_6）のセルだけが溶ける。それ以外では消えも溶けもしない
-      if (this.thawOnlyByThunder && this.destroySources?.get(`${r},${c}`) !== 'mega_6') return;
+      if (this.thawOnlyByThunder && this.destroySources?.get(`${r},${c}`) !== 'mega_6') {
+        // 消去を免れたので、マッチ表示（matched のままでは消去アニメーションで透明になる）を外す
+        tile.el.classList.remove('matched');
+        tile.el.classList.remove('skill-targeted');
+        return;
+      }
       this.thawTile(tile);
       this.recordThawProgress();
       this.updateStageObjectivesUI();
