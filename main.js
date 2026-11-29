@@ -733,6 +733,9 @@ class RoyalMatchGame extends RoyalMatchBoard {
       if (!this.isValidCell(r, c) || !this.grid[r][c]) return;
       const key = `${r},${c}`;
       if (preservedKeys.has(key)) return;
+      // サンダー（⚡）はコンボの効果でも消えない（コンボの当事者は除く）
+      const t0 = this.grid[r][c];
+      if (t0?.specialId === 'mega_6' && !activatedKeys.has(key)) return;
       destroySet.add(key);
 
       const t = this.grid[r][c];
@@ -1115,8 +1118,10 @@ class RoyalMatchGame extends RoyalMatchBoard {
 
       for (const target of effect.targets) {
         const tKey = `${target.r},${target.c}`;
-        destroySet.add(tKey);
         const targetTile = this.grid[target.r]?.[target.c];
+        // サンダー（⚡）は他のスペシャルの効果では消えず、連鎖発動もしない
+        if (targetTile?.specialId === 'mega_6' && !activatedKeys.has(tKey)) continue;
+        destroySet.add(tKey);
         if (targetTile?.specialId && !activatedKeys.has(tKey)) {
           queue.push({ r: target.r, c: target.c, specialId: targetTile.specialId, swappedWithSuitId: null });
         }
@@ -1284,8 +1289,10 @@ class RoyalMatchGame extends RoyalMatchBoard {
         for (const target of effect.targets) {
           const k = `${target.r},${target.c}`;
           if (protectedKeys.has(k)) continue;
-          destroySet.add(k);
           const targetTile = this.grid[target.r]?.[target.c];
+          // サンダー（⚡）は他のスペシャルの効果では消えず、連鎖発動もしない
+          if (targetTile?.specialId === 'mega_6' && !activatedKeys.has(k)) continue;
+          destroySet.add(k);
           if (targetTile?.specialId && !activatedKeys.has(k)) {
             chainTriggers.push({ r: target.r, c: target.c, specialId: targetTile.specialId, swappedWithSuitId: null });
           }
